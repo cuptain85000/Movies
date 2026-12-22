@@ -200,7 +200,21 @@ async function home(id){
     if(fresh.length)boxes[i].innerHTML=`<h2>${t} <button data-see="${i}">See all</button></h2><div class="row">${fresh.map(card).join('')}</div>`;
   }
 }
-function local(title,key){run++;const l=saved(key);out.innerHTML=`<h2>${title}</h2><div class="grid">${l.map(card).join('')}</div>${l.length?'':'<p>Nothing here yet. Open a movie to get started.</p>'}`}
+function local(title,key){
+  run++;
+  const draw=()=>{
+    const l=saved(key);
+    out.innerHTML=`<div class="bar" style="justify-content:space-between;align-items:center"><h2>${title}</h2>${l.length?`<button type="button" id="clearShelf">Clear all</button>`:''}</div><div class="grid">${l.map(m=>`<div class="shelf-item" style="display:flex;flex-direction:column;gap:6px;min-width:0">${card(m)}<button type="button" class="remove-shelf" data-remove-id="${m.id}" style="width:100%">Remove</button></div>`).join('')}</div>${l.length?'':'<p>Nothing here yet. Open a movie to get started.</p>'}`;
+    out.querySelectorAll('[data-remove-id]').forEach(btn=>btn.addEventListener('click',e=>{
+      e.stopPropagation();
+      keep(key,saved(key).filter(m=>m.id!==Number(btn.dataset.removeId)));
+      draw();
+    }));
+    const clear=out.querySelector('#clearShelf');
+    if(clear)clear.addEventListener('click',()=>{keep(key,[]);draw()});
+  };
+  draw();
+}
 async function nav(n){
   
   if(n==='home'){$('#f').reset();return render()}
