@@ -48,7 +48,7 @@ header{max-width:1400px}main{max-width:1400px}#nav{position:sticky;top:0;z-index
 <input id="q" type="search" placeholder="Search movie titles" aria-label="Search movie titles">
 <button class="go">Search</button>
 <select id="region" aria-label="Country"><option value="US">United States</option><option value="CA">Canada</option><option value="GB">United Kingdom</option></select>
-<select id="view" aria-label="Sort"><option value="genre">By genre</option><option value="new">Newest</option><option value="best">Best rated</option></select>
+<select id="view" aria-label="Sort"><option value="new">Release date: newest first</option><option value="old">Release date: oldest first</option><option value="best">Best rated</option></select>
 <select id="prov" aria-label="Free service"><option value="">All free services</option></select>
 <select id="genre" aria-label="Genre"><option value="">All genres</option></select>
 <select id="yr" aria-label="Decade"><option value="">Any year</option><option>2020</option><option>2010</option><option>2000</option><option>1990</option><option>1980</option><option>1970</option><option value="1900">Before 1970</option></select>
@@ -86,6 +86,15 @@ async function fetchApi(path,p){
   return data;
 }
 const free=()=>({watch_region:$('#region').value,region:$('#region').value,with_watch_monetization_types:'free|ads',include_adult:false});
+function sortReleaseRating(list,direction='desc'){
+  return [...list].sort((a,b)=>{
+    const ay=+(a.release_date||'').slice(0,4),by=+(b.release_date||'').slice(0,4);
+    if(!ay&&!by)return (b.vote_average||0)-(a.vote_average||0);
+    if(!ay)return 1;if(!by)return -1;
+    if(ay!==by)return direction==='asc'?ay-by:by-ay;
+    return (b.vote_average||0)-(a.vote_average||0)||(b.vote_count||0)-(a.vote_count||0);
+  });
+}
 function discover(sort,genre,page=1,extra={}){
   const p={...free(),page,sort_by:'popularity.desc',...extra};
   const pv=$('#prov').value;if(pv)p.with_watch_providers=pv;
@@ -94,6 +103,7 @@ function discover(sort,genre,page=1,extra={}){
   if(y){p['primary_release_date.gte']=y+'-01-01';p['primary_release_date.lte']=(y===1900?1969:y+9)+'-12-31'}
   if(min){p['vote_average.gte']=min;p['vote_count.gte']=50}
   if(sort==='new'){p.sort_by='primary_release_date.desc';const now=new Date().toISOString().slice(0,10);if(!p['primary_release_date.lte']||p['primary_release_date.lte']>now)p['primary_release_date.lte']=now;p['vote_count.gte']=5}
+  if(sort==='old'){p.sort_by='primary_release_date.asc';p['primary_release_date.lte']=new Date().toISOString().slice(0,10);p['vote_count.gte']=5}
   if(sort==='best'){p.sort_by='vote_average.desc';p['vote_count.gte']=200}
   return api('/discover/movie',p);
 }
@@ -121,6 +131,7 @@ function paged(title,load){
     try{
       const d=await load(++page);if(id!==run)return;
       let list=$('#multi').checked||$('#prov').value?await onlyFree(d.results):d.results;if(id!==run)return;
+      if($('#view').value!=='best')list=sortReleaseRating(list,$('#view').value==='old'?'asc':'desc');
       grid.insertAdjacentHTML('beforeend',list.map(card).join(''));
       out.querySelector('h2').textContent=title+(d.total_results&&!$('#multi').checked&&!$('#prov').value&&!$('#q').value.trim()?' ('+d.total_results.toLocaleString()+' movies)':' ('+grid.children.length+' shown so far)');
       more.hidden=page>=Math.min(d.total_pages,500);more.disabled=false;
@@ -138,7 +149,7 @@ async function search(q,page){
   const d=await api('/search/movie',{query:q,page,include_adult:false});
   const y=+$('#yr').value,min=+$('#min').value,g=+$('#genre').value;
   const list=d.results.filter(m=>{const my=+(m.release_date||'').slice(0,4);return(!y||(y===1900?my&&my<1970:my>=y&&my<y+10))&&(!min||m.vote_average>=min)&&(!g||(m.genre_ids||[]).includes(g))});
-  return {results:await onlyFree(list),total_pages:d.total_pages};
+  return {results:sortReleaseRating(await onlyFree(list)),total_pages:d.total_pages};
 }
 const saved=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
 const keep=(k,l)=>{try{localStorage.setItem(k,JSON.stringify(l))}catch(e){}};
@@ -161,6 +172,7 @@ async function home(id){
     const t=esc(shelves[i][0]);
     if(!l){boxes[i].innerHTML=`<p>Couldn’t load ${t}. Reload to try again.</p>`;continue}
     let fresh=l.filter(m=>!used.has(m.id)&&used.add(m.id));
+    if(shelves[i][0]!=='Highest rated')fresh=sortReleaseRating(fresh);
     if($('#prov').value){fresh=await onlyFree(fresh);if(id!==run)return}
     boxes[i].innerHTML='';
     if(fresh.length)boxes[i].innerHTML=`<h2>${t} <button data-see="${i}">See all</button></h2><div class="row">${fresh.map(card).join('')}</div>`;
