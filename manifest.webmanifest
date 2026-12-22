@@ -1,0 +1,16 @@
+{
+  "name": "FreeFlix Finder",
+  "short_name": "FreeFlix",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#100a1a",
+  "theme_color": "#100a1a",
+  "icons": [
+    {
+      "src": "/assets/freeflix-icon.webp",
+      "sizes": "128x128",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}
