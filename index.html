@@ -149,29 +149,32 @@ async function onlyFree(list){
   return a.filter(Boolean);
 }
 async function search(q,page){
-  // Search both TMDB's title index and its text-query discovery index.
-  // The second route helps find titles when the user enters only a fragment.
-  const [titleResults,textResults]=await Promise.all([
-    api('/search/movie',{query:q,page,include_adult:false}),
-    api('/discover/movie',{...free(),page,with_text_query:q,include_adult:false,sort_by:'popularity.desc'})
-  ]);
-  const clean=s=>String(s||'').toLocaleLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  const needle=clean(q);
-  const merged=[...titleResults.results,...textResults.results];
-  const unique=[...new Map(merged.map(m=>[m.id,m])).values()];
+  const query=String(q||'').trim().replace(/\\s+/g,' ');
+  if(!query)return {results:[],total_pages:0,total_results:0};
+  const d=await api('/search/movie',{query,page,include_adult:false});
+  const clean=s=>String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const needle=clean(query);
+  const terms=needle.split(' ').filter(Boolean);
   const y=+$('#yr').value,min=+$('#min').value,g=+$('#genre').value;
-  let list=unique.filter(m=>{
+  let list=(d.results||[]).filter(m=>{
     const my=+(m.release_date||'').slice(0,4);
-    return(!y||(y===1900?my&&my<1970:my>=y&&my<y+10))&&(!min||m.vote_average>=min)&&(!g||(m.genre_ids||[]).includes(g));
+    const title=clean(m.title),original=clean(m.original_title);
+    const titleMatch=title.includes(needle)||original.includes(needle)||terms.every(t=>title.includes(t)||original.includes(t));
+    return titleMatch&&(!y||(y===1900?my&&my<1970:my>=y&&my<y+10))&&(!min||m.vote_average>=min)&&(!g||(m.genre_ids||[]).includes(g));
   });
-  list.sort((a,b)=>{
-    const am=clean(a.title).includes(needle)?1:0,bm=clean(b.title).includes(needle)?1:0;
-    return bm-am;
-  });
+  const relevance=m=>{
+    const title=clean(m.title),original=clean(m.original_title);
+    if(title===needle||original===needle)return 0;
+    if(title.startsWith(needle)||original.startsWith(needle))return 1;
+    if(title.includes(needle)||original.includes(needle))return 2;
+    return 3;
+  };
+  list.sort((a,b)=>relevance(a)-relevance(b));
   list=await onlyFree(list);
   const direction=$('#view').value==='old'?'asc':'desc';
-  list=sortReleaseRating(list,direction);
-  return {results:list,total_pages:Math.max(titleResults.total_pages||1,textResults.total_pages||1)};
+  const groups=[0,1,2,3];
+  list=groups.flatMap(rank=>sortReleaseRating(list.filter(m=>relevance(m)===rank),direction));
+  return {results:list,total_pages:d.total_pages||1,total_results:d.total_results||list.length};
 }
 const saved=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
 const keep=(k,l)=>{try{localStorage.setItem(k,JSON.stringify(l))}catch(e){}};
