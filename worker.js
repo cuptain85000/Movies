@@ -23,9 +23,9 @@ const ALLOWED_QUERY = new Set([
   "page", "query", "include_adult", "language", "region",
   "sort_by", "with_genres", "primary_release_year",
   "primary_release_date.gte", "primary_release_date.lte",
-  "vote_average.gte", "vote_count.gte", "with_runtime.lte",
+  "vote_average.gte", "vote_count.gte", "vote_count.lte", "with_runtime.lte",
   "with_runtime.gte", "watch_region", "with_watch_providers", "with_watch_monetization_types",
-  "certification_country", "certification", "year"
+  "certification_country", "certification", "year", "append_to_response"
 ]);
 
 // Ignore common analytics parameters added by browsers and link previews.
@@ -57,12 +57,13 @@ function validQuery(name, value) {
   if (name === "language") return /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value);
   if (["region", "watch_region", "certification_country"].includes(name)) return /^[A-Z]{2}$/.test(value);
   if (name === "with_genres" || name === "with_watch_providers") return /^[\d,|.-]+$/.test(value);
-  if (name === "with_watch_monetization_types") return /^(free|ads|flatrate|rent|buy)(\|(free|ads|flatrate|rent|buy))*$/.test(value);
+  if (name === "with_watch_monetization_types") return /^(free|ads)(\\|(free|ads))*$/.test(value);
   if (name === "sort_by") return /^[a-z_.]+\.(asc|desc)$/.test(value);
   if (/^(primary_release_year|year)$/.test(name)) return /^\d{4}$/.test(value);
   if (/^primary_release_date\.(gte|lte)$/.test(name)) return /^\d{4}-\d{2}-\d{2}$/.test(value);
-  if (/^(vote_average|vote_count)\.gte$|^with_runtime\.(lte|gte)$/.test(name)) return /^\d{1,3}(\.\d{1,2})?$/.test(value);
+  if (/^(vote_average|vote_count)\\.(gte|lte)$|^with_runtime\\.(lte|gte)$/.test(name)) return /^\\d{1,3}(\\.\\d{1,2})?$/.test(value);
   if (name === "certification") return /^[A-Z0-9-]{1,8}$/.test(value);
+  if (name === "append_to_response") return /^(credits|videos|recommendations|watch\\/providers)(,(credits|videos|recommendations|watch\\/providers))*$/.test(value);
   return false;
 }
 
