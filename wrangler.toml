@@ -3,3 +3,8 @@ main = "worker.js"
 compatibility_date = "2026-12-21"
 
 workers_dev = true
+
+# Declare the required secret binding without storing its value in Git.
+# Set the value in Cloudflare Dashboard or with: npx wrangler secret put TMDB_KEY
+[secrets]
+required = ["TMDB_KEY"]
