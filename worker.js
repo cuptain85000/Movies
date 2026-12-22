@@ -56,6 +56,7 @@ function validQuery(name, value) {
   if (name === "language") return /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value);
   if (["region", "watch_region", "certification_country"].includes(name)) return /^[A-Z]{2}$/.test(value);
   if (name === "with_genres" || name === "with_watch_providers") return /^[\d,|.-]+$/.test(value);
+  if (name === "with_watch_monetization_types") return /^(free|ads|flatrate|rent|buy)(\|(free|ads|flatrate|rent|buy))*$/.test(value);
   if (name === "sort_by") return /^[a-z_.]+\.(asc|desc)$/.test(value);
   if (/^(primary_release_year|year)$/.test(name)) return /^\d{4}$/.test(value);
   if (/^primary_release_date\.(gte|lte)$/.test(name)) return /^\d{4}-\d{2}-\d{2}$/.test(value);
