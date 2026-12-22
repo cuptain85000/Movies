@@ -15,7 +15,8 @@ const ROUTES = [
   /^\/watch\/providers\/movie$/,
   /^\/movie\/(\d+)$/,
   /^\/movie\/(\d+)\/watch\/providers$/,
-  /^\/movie\/(\d+)\/recommendations$/
+  /^\/movie\/(\d+)\/recommendations$/,
+  /^\/movie\/(\d+)\/credits$/
 ];
 
 const ALLOWED_QUERY = new Set([
