@@ -8,17 +8,16 @@
 
 const SITE_ORIGIN = "https://freeflix-finder.vercel.app";
 const TMDB_BASE = "https://api.themoviedb.org/3";
-const IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 const ROUTES = [
-  /^\/discover\/movie$/,
-  /^\/search\/movie$/,
-  /^\/trending\/movie\/week$/,
-  /^\/genre\/movie\/list$/,
-  /^\/watch\/providers\/movie$/,
-  /^\/movie\/(\d+)$/,
-  /^\/movie\/(\d+)\/watch\/providers$/,
-  /^\/movie\/(\d+)\/recommendations$/
+  /^\\/discover\\/movie$/,
+  /^\\/search\\/movie$/,
+  /^\\/trending\\/movie\\/week$/,
+  /^\\/genre\\/movie\\/list$/,
+  /^\\/watch\\/providers\\/movie$/,
+  /^\\/movie\\/(\\d+)$/,
+  /^\\/movie\\/(\\d+)\\/watch\\/providers$/,
+  /^\\/movie\\/(\\d+)\\/recommendations$/
 ];
 
 const ALLOWED_QUERY = new Set([
@@ -29,6 +28,10 @@ const ALLOWED_QUERY = new Set([
   "with_runtime.gte", "watch_region", "with_watch_providers",
   "certification_country", "certification", "year"
 ]);
+
+// Ignore common analytics parameters added by link previews and browsers.
+// They are never forwarded to TMDB.
+const TRACKING_QUERY = /^(utm_[a-z0-9_]+|gclid|dclid|fbclid|msclkid|mc_cid|mc_eid)$/i;
 
 function corsHeaders(origin) {
   const headers = new Headers({
@@ -55,16 +58,16 @@ function allowedPath(path) {
 function validQuery(name, value) {
   if (!ALLOWED_QUERY.has(name)) return false;
   if (value.length > 200) return false;
-  if (name === "page") return /^[1-9]\d{0,2}$/.test(value);
+  if (name === "page") return /^[1-9]\\d{0,2}$/.test(value);
   if (name === "query") return value.trim().length > 0;
   if (name === "include_adult") return value === "true" || value === "false";
   if (name === "language") return /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value);
   if (name === "region" || name === "watch_region" || name === "certification_country") return /^[A-Z]{2}$/.test(value);
-  if (name === "with_genres" || name === "with_watch_providers") return /^[\d,|.-]+$/.test(value);
-  if (name === "sort_by") return /^[a-z_.]+\.(asc|desc)$/.test(value);
-  if (/^(primary_release_year|year)$/.test(name)) return /^\d{4}$/.test(value);
-  if (/^(primary_release_date\.(gte|lte))$/.test(name)) return /^\d{4}-\d{2}-\d{2}$/.test(value);
-  if (/^(vote_average\.(gte)|vote_count\.(gte)|with_runtime\.(lte|gte))$/.test(name)) return /^\d{1,3}(\.\d{1,2})?$/.test(value);
+  if (name === "with_genres" || name === "with_watch_providers") return /^[\\d,|.-]+$/.test(value);
+  if (name === "sort_by") return /^[a-z_.]+\\.(asc|desc)$/.test(value);
+  if (/^(primary_release_year|year)$/.test(name)) return /^\\d{4}$/.test(value);
+  if (/^(primary_release_date\\.(gte|lte))$/.test(name)) return /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+  if (/^(vote_average\\.(gte)|vote_count\\.(gte)|with_runtime\\.(lte|gte))$/.test(name)) return /^\\d{1,3}(\\.\\d{1,2})?$/.test(value);
   if (name === "certification") return /^[A-Z0-9-]{1,8}$/.test(value);
   return false;
 }
@@ -94,13 +97,14 @@ export default {
     }
 
     const incoming = new URL(request.url);
-    const path = incoming.pathname.replace(/\/$/, "") || "/";
+    const path = incoming.pathname.replace(/\\/$/, "") || "/";
     if (!allowedPath(path)) {
       return json({ error: "Endpoint not allowed." }, 404, headers);
     }
 
     const upstreamUrl = new URL(TMDB_BASE + path);
     for (const [name, value] of incoming.searchParams.entries()) {
+      if (TRACKING_QUERY.test(name)) continue;
       if (!validQuery(name, value)) {
         return json({ error: "Invalid or unsupported query parameter: " + name }, 400, headers);
       }
@@ -108,8 +112,7 @@ export default {
     }
 
     // TMDB's bearer token is only sent from this Worker to TMDB.
-    const cacheKeyUrl = new URL(upstreamUrl.toString());
-    const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
+    const cacheKey = new Request(upstreamUrl.toString(), { method: "GET" });
     const cache = caches.default;
 
     try {
