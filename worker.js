@@ -23,7 +23,7 @@ const ALLOWED_QUERY = new Set([
   "sort_by", "with_genres", "primary_release_year",
   "primary_release_date.gte", "primary_release_date.lte",
   "vote_average.gte", "vote_count.gte", "with_runtime.lte",
-  "with_runtime.gte", "watch_region", "with_watch_providers",
+  "with_runtime.gte", "watch_region", "with_watch_providers", "with_watch_monetization_types",
   "certification_country", "certification", "year"
 ]);
 
