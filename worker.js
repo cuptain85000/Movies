@@ -1,23 +1,21 @@
 /**
  * FreeFlix Finder — TMDB proxy
  * Deploy as the existing Cloudflare Worker service "movies".
- *
- * Required Cloudflare secret:
- *   TMDB_KEY = TMDB API Read Access Token (Bearer token)
+ * Required Cloudflare secret: TMDB_KEY (TMDB API Read Access Token).
  */
 
 const SITE_ORIGIN = "https://freeflix-finder.vercel.app";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
 const ROUTES = [
-  /^\\/discover\\/movie$/,
-  /^\\/search\\/movie$/,
-  /^\\/trending\\/movie\\/week$/,
-  /^\\/genre\\/movie\\/list$/,
-  /^\\/watch\\/providers\\/movie$/,
-  /^\\/movie\\/(\\d+)$/,
-  /^\\/movie\\/(\\d+)\\/watch\\/providers$/,
-  /^\\/movie\\/(\\d+)\\/recommendations$/
+  /^\/discover\/movie$/,
+  /^\/search\/movie$/,
+  /^\/trending\/movie\/week$/,
+  /^\/genre\/movie\/list$/,
+  /^\/watch\/providers\/movie$/,
+  /^\/movie\/(\d+)$/,
+  /^\/movie\/(\d+)\/watch\/providers$/,
+  /^\/movie\/(\d+)\/recommendations$/
 ];
 
 const ALLOWED_QUERY = new Set([
@@ -29,8 +27,7 @@ const ALLOWED_QUERY = new Set([
   "certification_country", "certification", "year"
 ]);
 
-// Ignore common analytics parameters added by link previews and browsers.
-// They are never forwarded to TMDB.
+// Ignore common analytics parameters added by browsers and link previews.
 const TRACKING_QUERY = /^(utm_[a-z0-9_]+|gclid|dclid|fbclid|msclkid|mc_cid|mc_eid)$/i;
 
 function corsHeaders(origin) {
@@ -51,23 +48,18 @@ function json(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers: h });
 }
 
-function allowedPath(path) {
-  return ROUTES.some((pattern) => pattern.test(path));
-}
-
 function validQuery(name, value) {
-  if (!ALLOWED_QUERY.has(name)) return false;
-  if (value.length > 200) return false;
-  if (name === "page") return /^[1-9]\\d{0,2}$/.test(value);
+  if (!ALLOWED_QUERY.has(name) || value.length > 200) return false;
+  if (name === "page") return /^[1-9]\d{0,2}$/.test(value);
   if (name === "query") return value.trim().length > 0;
   if (name === "include_adult") return value === "true" || value === "false";
   if (name === "language") return /^[a-z]{2,3}(-[A-Z]{2})?$/.test(value);
-  if (name === "region" || name === "watch_region" || name === "certification_country") return /^[A-Z]{2}$/.test(value);
-  if (name === "with_genres" || name === "with_watch_providers") return /^[\\d,|.-]+$/.test(value);
-  if (name === "sort_by") return /^[a-z_.]+\\.(asc|desc)$/.test(value);
-  if (/^(primary_release_year|year)$/.test(name)) return /^\\d{4}$/.test(value);
-  if (/^(primary_release_date\\.(gte|lte))$/.test(name)) return /^\\d{4}-\\d{2}-\\d{2}$/.test(value);
-  if (/^(vote_average\\.(gte)|vote_count\\.(gte)|with_runtime\\.(lte|gte))$/.test(name)) return /^\\d{1,3}(\\.\\d{1,2})?$/.test(value);
+  if (["region", "watch_region", "certification_country"].includes(name)) return /^[A-Z]{2}$/.test(value);
+  if (name === "with_genres" || name === "with_watch_providers") return /^[\d,|.-]+$/.test(value);
+  if (name === "sort_by") return /^[a-z_.]+\.(asc|desc)$/.test(value);
+  if (/^(primary_release_year|year)$/.test(name)) return /^\d{4}$/.test(value);
+  if (/^primary_release_date\.(gte|lte)$/.test(name)) return /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (/^(vote_average|vote_count)\.gte$|^with_runtime\.(lte|gte)$/.test(name)) return /^\d{1,3}(\.\d{1,2})?$/.test(value);
   if (name === "certification") return /^[A-Z0-9-]{1,8}$/.test(value);
   return false;
 }
@@ -78,27 +70,18 @@ export default {
     const headers = corsHeaders(origin);
 
     if (request.method === "OPTIONS") {
-      if (origin && origin !== SITE_ORIGIN) {
-        return new Response(null, { status: 403, headers });
-      }
+      if (origin && origin !== SITE_ORIGIN) return new Response(null, { status: 403, headers });
       return new Response(null, { status: 204, headers });
     }
-
-    if (request.method !== "GET") {
-      return json({ error: "Method not allowed." }, 405, headers);
-    }
-
-    if (origin && origin !== SITE_ORIGIN) {
-      return json({ error: "Origin not allowed." }, 403, headers);
-    }
-
+    if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, headers);
+    if (origin && origin !== SITE_ORIGIN) return json({ error: "Origin not allowed." }, 403, headers);
     if (!env.TMDB_KEY || typeof env.TMDB_KEY !== "string") {
       return json({ error: "TMDB proxy is not configured. Add the TMDB_KEY secret in Cloudflare." }, 503, headers);
     }
 
     const incoming = new URL(request.url);
-    const path = incoming.pathname.replace(/\\/$/, "") || "/";
-    if (!allowedPath(path)) {
+    const path = incoming.pathname.replace(/\/$/, "") || "/";
+    if (!ROUTES.some((pattern) => pattern.test(path))) {
       return json({ error: "Endpoint not allowed." }, 404, headers);
     }
 
@@ -111,7 +94,6 @@ export default {
       upstreamUrl.searchParams.set(name, value);
     }
 
-    // TMDB's bearer token is only sent from this Worker to TMDB.
     const cacheKey = new Request(upstreamUrl.toString(), { method: "GET" });
     const cache = caches.default;
 
@@ -143,7 +125,6 @@ export default {
       } else {
         responseHeaders.set("Cache-Control", "no-store");
       }
-
       return new Response(body, { status: upstream.status, headers: responseHeaders });
     } catch (_error) {
       return json({ error: "The movie catalog is temporarily unavailable. Please try again." }, 502, headers);
