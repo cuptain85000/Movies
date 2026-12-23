@@ -98,6 +98,10 @@ function sortReleaseRating(list,direction='desc'){
     return (b.vote_average||0)-(a.vote_average||0)||(b.vote_count||0)-(a.vote_count||0);
   });
 }
+function sortForView(list){
+  if($('#view').value==='best')return [...list].sort((a,b)=>(b.vote_average||0)-(a.vote_average||0)||(b.vote_count||0)-(a.vote_count||0));
+  return sortReleaseRating(list,$('#view').value==='old'?'asc':'desc');
+}
 function discover(sort,genre,page=1,extra={}){
   const p={...free(),page,sort_by:'popularity.desc',...extra};
   const pv=$('#prov').value;if(pv)p.with_watch_providers=pv;
@@ -134,7 +138,7 @@ function paged(title,load){
     try{
       const d=await load(++page);if(id!==run)return;
       let list=$('#multi').checked||$('#prov').value?await onlyFree(d.results):d.results;if(id!==run)return;
-      if($('#view').value!=='best')list=sortReleaseRating(list,$('#view').value==='old'?'asc':'desc');
+      list=sortForView(list);
       grid.insertAdjacentHTML('beforeend',list.map(card).join(''));
       out.querySelector('h2').textContent=title+(d.total_results&&!$('#multi').checked&&!$('#prov').value&&!$('#q').value.trim()?' ('+d.total_results.toLocaleString()+' movies)':' ('+grid.children.length+' shown so far)');
       more.hidden=page>=Math.min(d.total_pages,500);more.disabled=false;
@@ -144,7 +148,7 @@ function paged(title,load){
   more.onclick=next;next();
 }
 async function onlyFree(list){
-  const a=await Promise.all(list.map(async m=>{const w=await watch(m.id),pv=+$('#prov').value;
+  const a=await Promise.all(list.map(async m=>{if(m.original_language!=='en')return null;const w=await watch(m.id),pv=+$('#prov').value;
     const f=[...(w.free||[]),...(w.ads||[])];return f.length&&(!pv||f.some(p=>p.provider_id===pv))&&(!$('#multi').checked||freeNames(w).length>1)?m:null}));
   return a.filter(Boolean);
 }
@@ -191,13 +195,11 @@ async function home(id){
     ...[...$('#genre').options].slice(1).filter(o=>!['10751','28','12','35','18','27','878','53','99'].includes(o.value)).map(o=>[o.text,g(o.value)])];
   const boxes=shelves.map(()=>{const x=out.appendChild(document.createElement('section'));x.innerHTML='<div class="skel"></div>';return x});
   const jobs=shelves.map(([,f])=>Promise.all([f(1),f(2),f(3)]).then(a=>a.flatMap(d=>d.results)).catch(()=>null));
-  const used=new Set();
   for(let i=0;i<shelves.length;i++){
     const l=await jobs[i];if(id!==run)return;
     const t=esc(shelves[i][0]);
     if(!l){boxes[i].innerHTML=`<p>Couldn’t load ${t}. Reload to try again.</p>`;continue}
-    let fresh=l.filter(m=>!used.has(m.id)&&used.add(m.id));
-    if(shelves[i][0]!=='Highest rated')fresh=sortReleaseRating(fresh);
+    let fresh=sortForView(l);
     if($('#prov').value){fresh=await onlyFree(fresh);if(id!==run)return}
     boxes[i].innerHTML='';
     if(fresh.length)boxes[i].innerHTML=`<h2>${t} <button data-see="${i}">See all</button></h2><div class="row">${fresh.map(card).join('')}</div>`;
@@ -252,7 +254,7 @@ async function hero(id){
 async function render(){
   const id=++run,q=$('#q').value.trim(),v=$('#view').value,g=$('#genre').value;
   
-  const filtered=g||$('#yr').value||$('#min').value||$('#multi').checked||v!=='genre';
+  const filtered=g||$('#yr').value||$('#min').value||$('#multi').checked||$('#prov').value;
   if(q)return paged('Free matches for “'+q+'”',p=>search(q,p));
   const name=g?$('#genre').selectedOptions[0].text:'';
   if(filtered)return paged((v==='new'?'Newest ':v==='best'?'Best rated ':'Popular ')+(name||'movies'),p=>discover(v,g,p));
