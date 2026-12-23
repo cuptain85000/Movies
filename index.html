@@ -88,7 +88,7 @@ async function fetchApi(path,p){
   if(!r.ok)throw new Error(data.error||data.status_message||('Movie service returned '+r.status));
   return data;
 }
-const free=()=>({watch_region:$('#region').value,region:$('#region').value,with_watch_monetization_types:'free|ads',with_original_language:'en',include_adult:false});
+const free=()=>({watch_region:$('#region').value,region:$('#region').value,with_watch_monetization_types:'free|ads',include_adult:false});
 function sortReleaseRating(list,direction='desc'){
   return [...list].sort((a,b)=>{
     const ay=+(a.release_date||'').slice(0,4),by=+(b.release_date||'').slice(0,4);
@@ -137,7 +137,8 @@ function paged(title,load){
     more.disabled=true;
     try{
       const d=await load(++page);if(id!==run)return;
-      let list=$('#multi').checked||$('#prov').value?await onlyFree(d.results):d.results;if(id!==run)return;
+      let english=(d.results||[]).filter(m=>m.original_language==='en');
+      let list=$('#multi').checked||$('#prov').value?await onlyFree(english):english;if(id!==run)return;
       list=sortForView(list);
       grid.insertAdjacentHTML('beforeend',list.map(card).join(''));
       out.querySelector('h2').textContent=title+(d.total_results&&!$('#multi').checked&&!$('#prov').value&&!$('#q').value.trim()?' ('+d.total_results.toLocaleString()+' movies)':' ('+grid.children.length+' shown so far)');
@@ -199,7 +200,7 @@ async function home(id){
     const l=await jobs[i];if(id!==run)return;
     const t=esc(shelves[i][0]);
     if(!l){boxes[i].innerHTML=`<p>Couldn’t load ${t}. Reload to try again.</p>`;continue}
-    let fresh=sortForView(l);
+    let fresh=sortForView(l.filter(m=>m.original_language==='en'));
     if($('#prov').value){fresh=await onlyFree(fresh);if(id!==run)return}
     boxes[i].innerHTML='';
     if(fresh.length)boxes[i].innerHTML=`<h2>${t} <button data-see="${i}">See all</button></h2><div class="row">${fresh.map(card).join('')}</div>`;
