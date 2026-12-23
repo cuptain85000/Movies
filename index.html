@@ -88,7 +88,7 @@ async function fetchApi(path,p){
   if(!r.ok)throw new Error(data.error||data.status_message||('Movie service returned '+r.status));
   return data;
 }
-const free=()=>({watch_region:$('#region').value,region:$('#region').value,with_watch_monetization_types:'free|ads',include_adult:false});
+const free=()=>({watch_region:$('#region').value,region:$('#region').value,with_watch_monetization_types:'free|ads',with_original_language:'en',include_adult:false});
 function sortReleaseRating(list,direction='desc'){
   return [...list].sort((a,b)=>{
     const ay=+(a.release_date||'').slice(0,4),by=+(b.release_date||'').slice(0,4);
@@ -160,7 +160,7 @@ async function search(q,page){
     const my=+(m.release_date||'').slice(0,4);
     const title=clean(m.title),original=clean(m.original_title);
     const titleMatch=title.includes(needle)||original.includes(needle)||terms.every(t=>title.includes(t)||original.includes(t));
-    return titleMatch&&(!y||(y===1900?my&&my<1970:my>=y&&my<y+10))&&(!min||m.vote_average>=min)&&(!g||(m.genre_ids||[]).includes(g));
+    return m.original_language==='en'&&titleMatch&&(!y||(y===1900?my&&my<1970:my>=y&&my<y+10))&&(!min||m.vote_average>=min)&&(!g||(m.genre_ids||[]).includes(g));
   });
   const relevance=m=>{
     const title=clean(m.title),original=clean(m.original_title);
